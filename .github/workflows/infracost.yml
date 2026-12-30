@@ -1,0 +1,25 @@
+name: Infracost
+on:
+  pull_request:
+    paths: ['**.tf']
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  infracost:
+    runs-on: ubuntu-latest
+    env:
+      TF_ROOT: .
+    steps:
+      - uses: infracost/actions/setup@v3
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.base.sha }}" }
+      - name: Baseline
+        run: infracost breakdown --path=${TF_ROOT} --format=json --out-file=/tmp/infracost-base.json
+      - uses: actions/checkout@v4
+      - name: Diff
+        run: infracost diff --path=${TF_ROOT} --format=json --compare-to=/tmp/infracost-base.json --out-file=/tmp/infracost.json
+      - name: Comment on PR
+        run: infracost comment github --path=/tmp/infracost.json --repo=$GITHUB_REPOSITORY --github-token=${{ github.token }} --pull-request=${{ github.event.pull_request.number }} --behavior=update
